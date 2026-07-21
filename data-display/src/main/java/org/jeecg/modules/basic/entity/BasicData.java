@@ -54,16 +54,4 @@ public class BasicData implements Serializable {
 	@Excel(name = "wavelength", width = 15)
     @ApiModelProperty(value = "wavelength")
     private String wavelength;
-	/**temperature*/
-	@Excel(name = "temperature", width = 15)
-    @ApiModelProperty(value = "temperature")
-    private String temperature;
-	/**strain*/
-	@Excel(name = "strain", width = 15)
-    @ApiModelProperty(value = "strain")
-    private String strain;
-	/**temp*/
-	@Excel(name = "temp", width = 15)
-    @ApiModelProperty(value = "temp")
-    private String temp;
 }

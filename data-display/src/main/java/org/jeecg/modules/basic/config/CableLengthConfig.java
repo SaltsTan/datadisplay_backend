@@ -49,26 +49,26 @@ public final class CableLengthConfig {
 
         // #21号排体
         Map<CableEdge, Integer> row21 = new HashMap<>();
-        row21.put(CableEdge.LARGE_U_LEFT, 174);   // 实际174，需补齐到180
-        row21.put(CableEdge.LARGE_U_RIGHT, 183);  // 实际183，取后180
+        row21.put(CableEdge.LARGE_U_LEFT, 195);   // 实际174，需补齐到180
+        row21.put(CableEdge.LARGE_U_RIGHT, 195);  // 实际183，取后180
         row21.put(CableEdge.SMALL_U_LEFT, 90);    // 实际90，取后70
         row21.put(CableEdge.SMALL_U_RIGHT, 90);   // 实际90，取后70
         CABLE_LENGTHS.put("21", row21);
 
-        // #22号排体
+        // #22号排体 (统一195/90, 小U深水端补齐)
         Map<CableEdge, Integer> row22 = new HashMap<>();
-        row22.put(CableEdge.LARGE_U_LEFT, 165);   // 实际165，需补齐到180
-        row22.put(CableEdge.LARGE_U_RIGHT, 200);  // 实际200，取后180
-        row22.put(CableEdge.SMALL_U_LEFT, 70);
-        row22.put(CableEdge.SMALL_U_RIGHT, 70);
+        row22.put(CableEdge.LARGE_U_LEFT, 200);
+        row22.put(CableEdge.LARGE_U_RIGHT, 220);
+        row22.put(CableEdge.SMALL_U_LEFT, 76);
+        row22.put(CableEdge.SMALL_U_RIGHT, 76);
         CABLE_LENGTHS.put("22", row22);
 
-        // #23号排体
+        // #23号排体 (统一195/90, 小U深水端补齐)
         Map<CableEdge, Integer> row23 = new HashMap<>();
-        row23.put(CableEdge.LARGE_U_LEFT, 202);   // 实际202，取后180
-        row23.put(CableEdge.LARGE_U_RIGHT, 188);  // 实际188，取后180
-        row23.put(CableEdge.SMALL_U_LEFT, 70);
-        row23.put(CableEdge.SMALL_U_RIGHT, 70);
+        row23.put(CableEdge.LARGE_U_LEFT, 222);
+        row23.put(CableEdge.LARGE_U_RIGHT, 208);
+        row23.put(CableEdge.SMALL_U_LEFT, 72);
+        row23.put(CableEdge.SMALL_U_RIGHT, 72);
         CABLE_LENGTHS.put("23", row23);
 
         // #24号排体
@@ -81,8 +81,8 @@ public final class CableLengthConfig {
 
         // #25号排体
         Map<CableEdge, Integer> row25 = new HashMap<>();
-        row25.put(CableEdge.LARGE_U_LEFT, 220);   // 实际220，取后195
-        row25.put(CableEdge.LARGE_U_RIGHT, 111);  // 实际111（注意：表格显示111，不是断裂）
+        row25.put(CableEdge.LARGE_U_LEFT, 219);   // 实际219 (CH3首点移除后-1)，取后195
+        row25.put(CableEdge.LARGE_U_RIGHT, 109);  // 实际109 (CH3尾部2点移除后-2)
         row25.put(CableEdge.SMALL_U_LEFT, 90);
         row25.put(CableEdge.SMALL_U_RIGHT, 90);
         CABLE_LENGTHS.put("25", row25);

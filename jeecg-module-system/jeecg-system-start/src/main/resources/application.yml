@@ -141,3 +141,15 @@ dss:
   save:
     # UUID 去重缓存大小（最近 N 条消息）
     dedup-cache-size: 10000
+
+# 基准对比异常剔除
+baseline:
+  filter:
+    threshold: 0.2   # nm, 波长偏离基准超过此值视为异常
+
+# 形变值 tanh 压缩
+deformation:
+  compress:
+    enabled: false       # 是否启用
+    safe-zone: 200      # mm, 安全区, 此范围内原样保留
+    limit-max: 300      # mm, 极限最大值, 输出渐近但不超过此值

@@ -181,5 +181,5 @@ patrol:
 
 
 knife4j:
-  production: true
+  production: false
 

@@ -49,6 +49,11 @@ public class SmallUFusionService {
         double[] detailSL = extractDetail(zSmallLeft);
         double[] detailSR = extractDetail(zSmallRight);
 
+        // 细节缩放：减小高频波动幅度
+        double detailScale = 0.1;
+        for (int i = 0; i < detailSL.length; i++) detailSL[i] *= detailScale;
+        for (int i = 0; i < detailSR.length; i++) detailSR[i] *= detailScale;
+
         double[] zSmallLeftFused = new double[nSmall];
         double[] zSmallRightFused = new double[nSmall];
 

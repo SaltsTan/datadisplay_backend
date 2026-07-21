@@ -2,7 +2,7 @@
 logging:
   level:
     org.jeecg.modules.system.mapper: info
-    org.jeecg.modules.basic.mapper: debug
+    org.jeecg.modules.basic.mapper: info
 
 spring:
   datasource:

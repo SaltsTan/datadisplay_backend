@@ -12,6 +12,8 @@ import org.jeecg.modules.basic.vo.SurfaceMeshDTO;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
+import javax.servlet.http.HttpServletResponse;
+import java.io.IOException;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
@@ -126,6 +128,24 @@ public class SurfaceGenerationController {
         } catch (Exception e) {
             e.printStackTrace();
             return Result.error("形变序列计算异常: " + e.getMessage());
+        }
+    }
+
+    /**
+     * 导出中线形变曲线图 (Excel)
+     */
+    @PostMapping("/export/centerline")
+    @ApiOperation(value = "导出中线形变曲线图", notes = "导出19~25号排体Y=20中线的形变折线图Excel")
+    public void exportCenterline(@RequestBody SurfaceRequestDTO request, HttpServletResponse response) {
+        if (request.getTime1() == null || request.getTime2() == null) {
+            throw new RuntimeException("参数不完整，必须传入 time1, time2");
+        }
+        try {
+            response.setContentType("application/vnd.openxmlformats-officedocument.spreadsheetml.sheet");
+            response.setHeader("Content-Disposition", "attachment; filename=lines.xlsx");
+            segmentedSurfaceService.exportCenterline(request.getTime1(), request.getTime2(), response.getOutputStream());
+        } catch (IOException e) {
+            throw new RuntimeException("导出中线图失败", e);
         }
     }
 }

@@ -36,13 +36,9 @@ public final class DeformationConstants {
 
     // ==================== 光缆长度分组 ====================
 
-    /** A组排体号: 大U=195m, 小U=90m */
+    /** 统一分组: 所有排体 大U=195m, 小U=90m */
     public static final Set<String> GROUP_195_90 = new HashSet<>(
-            Arrays.asList("19", "20", "24", "25"));
-
-    /** B组排体号: 大U=180m, 小U=70m */
-    public static final Set<String> GROUP_180_70 = new HashSet<>(
-            Arrays.asList("21", "22", "23"));
+            Arrays.asList("19", "20", "21", "22", "23", "24", "25"));
 
     /** A组大U长度 */
     public static final int LARGE_LEN_195 = 195;
@@ -50,17 +46,11 @@ public final class DeformationConstants {
     /** A组小U长度 */
     public static final int SMALL_LEN_90 = 90;
 
-    /** B组大U长度 */
-    public static final int LARGE_LEN_180 = 180;
-
-    /** B组小U长度 */
-    public static final int SMALL_LEN_70 = 70;
-
     /** #25排体大U左侧完好传感器数（用于补充右侧断裂） */
     public static final int P25_LEFT_COUNT = 195;
 
-    /** #25排体大U右侧断裂后剩余传感器数 */
-    public static final int P25_RIGHT_COUNT = 111;
+    /** #25排体大U右侧断裂后剩余传感器数 (CH3 349→346) */
+    public static final int P25_RIGHT_COUNT = 109;
 
     // ==================== 曲面插值网格参数 ====================
 
@@ -96,13 +86,10 @@ public final class DeformationConstants {
      * 根据排体号获取大U目标长度
      */
     public static int getLargeULength(String rowBody) {
-        return GROUP_195_90.contains(rowBody) ? LARGE_LEN_195 : LARGE_LEN_180;
+        return LARGE_LEN_195;
     }
 
-    /**
-     * 根据排体号获取小U目标长度
-     */
     public static int getSmallULength(String rowBody) {
-        return GROUP_195_90.contains(rowBody) ? SMALL_LEN_90 : SMALL_LEN_70;
+        return SMALL_LEN_90;
     }
 }

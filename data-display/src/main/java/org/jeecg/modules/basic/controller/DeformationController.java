@@ -5,6 +5,7 @@ import io.swagger.annotations.ApiOperation;
 import org.jeecg.common.api.vo.Result;
 import org.jeecg.modules.basic.dto.PointDTO;
 import org.jeecg.modules.basic.dto.SensorCalculationRequest;
+import org.jeecg.modules.basic.job.BaselineDataCleanupJob;
 import org.jeecg.modules.basic.job.DeformationDataPushJob;
 import org.jeecg.modules.basic.service.ISensorCalculationService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -26,6 +27,9 @@ public class DeformationController {
 
     @Autowired
     private DeformationDataPushJob deformationDataPushJob;
+
+    @Autowired
+    private BaselineDataCleanupJob baselineDataCleanupJob;
 
     /**
      * 1. 获取指定单个排体的形变数据
@@ -89,5 +93,12 @@ public class DeformationController {
     public Result<String> batchSend(String startDateStr, String endDateStr) {
         deformationDataPushJob.executePushDataTaskForRange(startDateStr, endDateStr);
         return Result.OK("执行推送成功!");
+    }
+
+    @PostMapping("/baselineCleanup")
+    @ApiOperation(value="历史数据滚动基准清洗", notes="对各通道从基准时段开始逐条比对修正超阈值数据")
+    public Result<String> baselineCleanup() {
+        new Thread(() -> baselineDataCleanupJob.execute()).start();
+        return Result.OK("基准清洗已启动，请查看日志确认进度");
     }
 }

@@ -47,4 +47,10 @@ public class BasicDefaultValue implements Serializable {
 
     @ApiModelProperty(value = "系数值")
     private BigDecimal factorValue;
+
+    @ApiModelProperty(value = "基准开始时间")
+    private String basicTimeStart;
+
+    @ApiModelProperty(value = "基准结束时间")
+    private String basicTimeEnd;
 }

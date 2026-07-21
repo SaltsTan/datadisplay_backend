@@ -4,6 +4,7 @@ import org.jeecg.modules.basic.dto.DeformationSeriesDTO;
 import org.jeecg.modules.basic.dto.SensorRawDataDTO;
 import org.jeecg.modules.basic.vo.SurfaceMeshDTO;
 
+import java.io.OutputStream;
 import java.util.List;
 import java.util.Map;
 
@@ -39,4 +40,9 @@ public interface ISegmentedSurfaceService {
      * @return 形变时间序列数据
      */
     DeformationSeriesDTO exportDeformationSeries(String time1, String time2);
+
+    /**
+     * 导出中线形变曲线图 (Excel, 每排体一个折线图)
+     */
+    void exportCenterline(String time1, String time2, OutputStream out);
 }
