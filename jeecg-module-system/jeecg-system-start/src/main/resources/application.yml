@@ -151,5 +151,5 @@ baseline:
 deformation:
   compress:
     enabled: false       # 是否启用
-    safe-zone: 200      # mm, 安全区, 此范围内原样保留
+    safe-zone: 150      # mm, 安全区, 此范围内原样保留
     limit-max: 300      # mm, 极限最大值, 输出渐近但不超过此值

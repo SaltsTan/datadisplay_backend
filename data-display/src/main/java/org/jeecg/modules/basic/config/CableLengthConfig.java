@@ -59,16 +59,16 @@ public final class CableLengthConfig {
         Map<CableEdge, Integer> row22 = new HashMap<>();
         row22.put(CableEdge.LARGE_U_LEFT, 200);
         row22.put(CableEdge.LARGE_U_RIGHT, 220);
-        row22.put(CableEdge.SMALL_U_LEFT, 76);
-        row22.put(CableEdge.SMALL_U_RIGHT, 76);
+        row22.put(CableEdge.SMALL_U_LEFT, 90);
+        row22.put(CableEdge.SMALL_U_RIGHT, 90);
         CABLE_LENGTHS.put("22", row22);
 
         // #23号排体 (统一195/90, 小U深水端补齐)
         Map<CableEdge, Integer> row23 = new HashMap<>();
         row23.put(CableEdge.LARGE_U_LEFT, 222);
         row23.put(CableEdge.LARGE_U_RIGHT, 208);
-        row23.put(CableEdge.SMALL_U_LEFT, 72);
-        row23.put(CableEdge.SMALL_U_RIGHT, 72);
+        row23.put(CableEdge.SMALL_U_LEFT, 90);
+        row23.put(CableEdge.SMALL_U_RIGHT, 90);
         CABLE_LENGTHS.put("23", row23);
 
         // #24号排体

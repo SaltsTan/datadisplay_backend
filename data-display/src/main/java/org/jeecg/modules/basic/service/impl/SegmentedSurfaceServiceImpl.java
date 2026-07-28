@@ -1909,7 +1909,8 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
      * tanh 动态平滑压缩: |z|≤200mm 原样, |z|>200mm 渐进逼近300mm
      */
     private void applyTanhCompress(SurfaceMeshDTO dto) {
-        double compressZone = compressLimitMax - compressSafeZone;
+//        double compressZone = compressLimitMax - compressSafeZone;
+        double compressZone = 1500;
         // zGrid
         double[][] grid = dto.getZGrid();
         if (grid != null) {

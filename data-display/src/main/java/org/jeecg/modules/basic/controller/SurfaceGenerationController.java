@@ -78,7 +78,7 @@ public class SurfaceGenerationController {
         try {
             Map<String, SurfaceMeshDTO> data = segmentedSurfaceService.generateAllSegmentedSurfaces(
                     request.getTime1(), request.getTime2());
-            return Result.OK("计算成功", data);
+            return Result.OK("计算成功,v0728", data);
         } catch (Exception e) {
             e.printStackTrace();
             return Result.error("全部分段曲面生成异常: " + e.getMessage());
