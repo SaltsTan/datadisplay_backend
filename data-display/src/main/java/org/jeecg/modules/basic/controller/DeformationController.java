@@ -31,6 +31,9 @@ public class DeformationController {
     @Autowired
     private BaselineDataCleanupJob baselineDataCleanupJob;
 
+    @Autowired
+    private org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
+
     /**
      * 1. 获取指定单个排体的形变数据
      * 返回结构: [ {x:0, y:0, strain:..., deformation:...}, ... ]
@@ -100,5 +103,58 @@ public class DeformationController {
     public Result<String> baselineCleanup() {
         new Thread(() -> baselineDataCleanupJob.execute()).start();
         return Result.OK("基准清洗已启动，请查看日志确认进度");
+    }
+
+    @GetMapping("/baseline/query")
+    @ApiOperation(value="查询基准波长缓存", notes="返回各通道的基准波长数组前5后5点以及统计信息")
+    public Result<Map<String, Object>> queryBaseline() {
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        java.util.Set<String> keys = stringRedisTemplate.keys("baseline:wl:*");
+        if (keys != null) {
+            for (String key : keys) {
+                String ch = key.replace("baseline:wl:", "");
+                String json = stringRedisTemplate.opsForValue().get(key);
+                if (json == null) continue;
+                try {
+                    double[] arr = new com.fasterxml.jackson.databind.ObjectMapper().readValue(json, double[].class);
+                    Map<String, Object> info = new java.util.LinkedHashMap<>();
+                    info.put("count", arr.length);
+                    info.put("min", Math.round(java.util.Arrays.stream(arr).min().orElse(0) * 10000.0) / 10000.0);
+                    info.put("max", Math.round(java.util.Arrays.stream(arr).max().orElse(0) * 10000.0) / 10000.0);
+                    info.put("avg", Math.round(java.util.Arrays.stream(arr).average().orElse(0) * 10000.0) / 10000.0);
+                    int n = arr.length;
+                    double[] head = java.util.Arrays.copyOfRange(arr, 0, Math.min(5, n));
+                    double[] tail = java.util.Arrays.copyOfRange(arr, Math.max(0, n - 5), n);
+                    info.put("head5", head);
+                    info.put("tail5", tail);
+                    result.put(ch, info);
+                } catch (Exception ignored) {}
+            }
+        }
+        return Result.OK(result.isEmpty() ? "无基准缓存" : "成功", result);
+    }
+
+    @GetMapping("/baseline/rolling")
+    @ApiOperation(value="查询滚动基准缓存", notes="返回各通道的滚动基准数组前5后5点")
+    public Result<Map<String, Object>> queryRollingBaseline() {
+        Map<String, Object> result = new java.util.LinkedHashMap<>();
+        java.util.Set<String> keys = stringRedisTemplate.keys("baseline:rolling:*");
+        if (keys != null) {
+            for (String key : keys) {
+                String ch = key.replace("baseline:rolling:", "");
+                String json = stringRedisTemplate.opsForValue().get(key);
+                if (json == null) continue;
+                try {
+                    double[] arr = new com.fasterxml.jackson.databind.ObjectMapper().readValue(json, double[].class);
+                    Map<String, Object> info = new java.util.LinkedHashMap<>();
+                    info.put("count", arr.length);
+                    int n = arr.length;
+                    info.put("head5", java.util.Arrays.copyOfRange(arr, 0, Math.min(5, n)));
+                    info.put("tail5", java.util.Arrays.copyOfRange(arr, Math.max(0, n - 5), n));
+                    result.put(ch, info);
+                } catch (Exception ignored) {}
+            }
+        }
+        return Result.OK(result.isEmpty() ? "无滚动基准" : "成功", result);
     }
 }
