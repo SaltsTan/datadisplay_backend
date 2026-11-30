@@ -54,7 +54,7 @@ public class BasicDataServiceImpl extends ServiceImpl<BasicDataMapper, BasicData
         } else {
             count = 3;
         }
-        DateTime parse = DateUtil.parse(time, "yyyy-MM-dd HH:mm");
+        DateTime parse = DateUtil.parse(time, "yyyy-MM-dd HH:mm:ss");
         String time1 = DateUtil.format(parse, "yyyy-MM-dd HH:mm:ss");
         Integer finalCount = count;
         List<BasicData> resList = new ArrayList<>();

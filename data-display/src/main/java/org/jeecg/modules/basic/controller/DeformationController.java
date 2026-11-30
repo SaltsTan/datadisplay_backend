@@ -32,6 +32,9 @@ public class DeformationController {
     private BaselineDataCleanupJob baselineDataCleanupJob;
 
     @Autowired
+    private org.jeecg.modules.basic.dss.service.DssDataSaveService dssDataSaveService;
+
+    @Autowired
     private org.springframework.data.redis.core.StringRedisTemplate stringRedisTemplate;
 
     /**
@@ -156,5 +159,25 @@ public class DeformationController {
             }
         }
         return Result.OK(result.isEmpty() ? "无滚动基准" : "成功", result);
+    }
+
+    @PostMapping("/baseline/init")
+    @ApiOperation(value="初始化滚动基准缓存", notes="对所有通道,若Redis无基准则从DB最近3条加载")
+    public Result<String> initRollingBaseline() {
+        int count = 0;
+        for (int ch = 1; ch <= 15; ch++) {
+            String key = "baseline:rolling:" + ch;
+            double[] baseline = dssDataSaveService.loadBaselineFromDB(ch);
+            if (baseline.length > 0) {
+                try {
+                    stringRedisTemplate.opsForValue().set(key,
+                            new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(baseline));
+                    count++;
+                } catch (Exception e) {
+                    // skip
+                }
+            }
+        }
+        return Result.OK("已初始化 " + count + " 个通道的滚动基准");
     }
 }

@@ -35,7 +35,7 @@ import java.util.Map;
 @Slf4j
 public class DeformationDataPushJob {
     public LocalDateTime getDeadline() {
-        return LocalDateTime.of(2026, 9, 1, 0, 0, 0);
+        return LocalDateTime.of(2099, 12, 1, 0, 0, 0);
     }
 
     @Autowired

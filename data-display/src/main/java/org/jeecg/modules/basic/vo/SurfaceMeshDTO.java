@@ -2,6 +2,7 @@ package org.jeecg.modules.basic.vo;
 
 import com.fasterxml.jackson.annotation.JsonProperty;
 import lombok.Data;
+import org.jeecg.modules.basic.dto.PointDiagnosticDTO;
 
 import java.util.List;
 
@@ -66,4 +67,12 @@ public class SurfaceMeshDTO {
 
     /** 幽灵节点在大U左侧轨迹中的索引（这些点仅用于插值约束，前端不渲染） */
     private List<Integer> ghostCableIndices;
+
+    // ========== 逐点诊断数据 (6条边) ==========
+    private List<PointDiagnosticDTO> largeULeftData;
+    private List<PointDiagnosticDTO> largeURightData;
+    private List<PointDiagnosticDTO> largeUBottomData;
+    private List<PointDiagnosticDTO> smallULeftData;
+    private List<PointDiagnosticDTO> smallURightData;
+    private List<PointDiagnosticDTO> smallUBottomData;
 }

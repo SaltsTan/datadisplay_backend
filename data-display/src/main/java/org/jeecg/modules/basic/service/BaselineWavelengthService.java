@@ -52,11 +52,11 @@ public class BaselineWavelengthService {
      */
     @PostConstruct
     public void init() {
-        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(REDIS_KEY_PREFIX + "built"))) {
-            log.info("基准波长缓存已存在，跳过构建");
-            return;
-        }
-        log.info("基准波长缓存不存在，启动时构建...");
+//        if (Boolean.TRUE.equals(stringRedisTemplate.hasKey(REDIS_KEY_PREFIX + "built"))) {
+//            log.info("基准波长缓存已存在，跳过构建");
+//            return;
+//        }
+//        log.info("基准波长缓存不存在，启动时构建...");
         buildBaseline();
     }
 

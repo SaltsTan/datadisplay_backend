@@ -31,4 +31,9 @@ public class PointDTO implements Serializable {
     // 辅助字段：原始坐标，用于和基准排体进行空间匹配（不会序列化返回给前端）
     private transient double originalX;
     private transient double originalY;
+    // 诊断用：原始波长值 + 原始JSON下标 + 实际time2
+    private transient double wavelength1;
+    private transient double wavelength2;
+    private transient int jsonIndex; // 在通道波长数组中的原始下标(不受EdgeSplitter reindex影响)
+    private transient String time2Actual; // 实际使用的time2时间点(取最近3条中最新的Time)
 }

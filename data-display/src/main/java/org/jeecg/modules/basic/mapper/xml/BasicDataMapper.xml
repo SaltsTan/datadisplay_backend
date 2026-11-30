@@ -32,7 +32,7 @@
     <select id="batchSelect" resultType="org.jeecg.modules.basic.entity.BasicData">
         SELECT `Index`,Time,DeviceId,Channel,Number,Distance,Wavelength FROM `wavedata`
         where Channel =#{channelId}
-        and time &lt; #{time}
+        and time &lt;= #{time}
         ORDER BY Time desc
         limit #{count}
     </select>

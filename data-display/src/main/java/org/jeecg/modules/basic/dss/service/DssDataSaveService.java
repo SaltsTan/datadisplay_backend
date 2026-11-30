@@ -1,5 +1,6 @@
 package org.jeecg.modules.basic.dss.service;
 
+import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.jeecg.modules.basic.dss.DssMessage;
 import org.jeecg.modules.basic.entity.BasicData;
@@ -120,18 +121,22 @@ public class DssDataSaveService {
     private void updateRollingBaseline(int channel, List<Float> corrected) {
         String key = REDIS_BASELINE_PREFIX + channel;
         String oldJson = stringRedisTemplate.opsForValue().get(key);
-        double[] newBaseline = new double[corrected.size()];
-        for (int i = 0; i < corrected.size(); i++) {
-            newBaseline[i] = corrected.get(i);
+
+        double[] oldBaseline;
+        if (oldJson == null || oldJson.isEmpty()) {
+            oldBaseline = loadBaselineFromDB(channel);
+        } else {
+            try {
+                oldBaseline = objectMapper.readValue(oldJson, double[].class);
+            } catch (Exception e) {
+                oldBaseline = loadBaselineFromDB(channel);
+            }
         }
 
-        if (oldJson != null && !oldJson.isEmpty()) {
-            try {
-                double[] oldBaseline = objectMapper.readValue(oldJson, double[].class);
-                for (int i = 0; i < Math.min(newBaseline.length, oldBaseline.length); i++) {
-                    newBaseline[i] = (corrected.get(i) + 2.0 * oldBaseline[i]) / 3.0;
-                }
-            } catch (Exception ignored) {}
+        double[] newBaseline = new double[corrected.size()];
+        for (int i = 0; i < corrected.size(); i++) {
+            double old = (i < oldBaseline.length) ? oldBaseline[i] : corrected.get(i);
+            newBaseline[i] = (corrected.get(i) + 2.0 * old) / 3.0;
         }
 
         try {
@@ -139,6 +144,39 @@ public class DssDataSaveService {
         } catch (Exception e) {
             log.error("更新滚动基准失败 channel={}", channel, e);
         }
+    }
+
+    /**
+     * 从DB加载最近3条记录逐点平均作为初始基准
+     */
+    public double[] loadBaselineFromDB(int channel) {
+        List<BasicData> records = basicDataMapper.selectList(
+                new LambdaQueryWrapper<BasicData>()
+                        .eq(BasicData::getChannel, channel)
+                        .orderByDesc(BasicData::getTime)
+                        .last("LIMIT 3"));
+        if (records.isEmpty()) return new double[0];
+
+        List<double[]> all = new ArrayList<>();
+        int maxLen = 0;
+        for (BasicData r : records) {
+            String[] parts = r.getWavelength().split("/");
+            double[] vals = new double[parts.length];
+            for (int j = 0; j < parts.length; j++) {
+                try { vals[j] = Double.parseDouble(parts[j]); }
+                catch (NumberFormatException e) { vals[j] = 0; }
+            }
+            all.add(vals);
+            maxLen = Math.max(maxLen, vals.length);
+        }
+        double[] avg = new double[maxLen];
+        for (int i = 0; i < maxLen; i++) {
+            double sum = 0; int cnt = 0;
+            for (double[] w : all) if (i < w.length) { sum += w[i]; cnt++; }
+            avg[i] = cnt > 0 ? sum / cnt : 0;
+        }
+        log.info("滚动基准从DB初始化 通道{}: {}条记录, {}点", channel, records.size(), avg.length);
+        return avg;
     }
 
     // ==================== 工具方法 ====================

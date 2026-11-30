@@ -21,7 +21,7 @@ public class TimeExpirationInterceptor implements HandlerInterceptor {
 
     // 截止时间：2026-06-01 00:00:00
     public LocalDateTime getDeadline() {
-        return LocalDateTime.of(2026, 9, 1, 0, 0, 0);
+        return LocalDateTime.of(2099, 12, 1, 0, 0, 0);
     }
     @Override
     public boolean preHandle(HttpServletRequest request, HttpServletResponse response, Object handler) throws Exception {

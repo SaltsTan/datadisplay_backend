@@ -10,8 +10,10 @@ import org.jeecg.modules.basic.config.DeformationConstants;
 import org.jeecg.modules.basic.dto.PointDTO;
 import org.jeecg.modules.basic.dto.SensorRawDataDTO;
 import org.jeecg.modules.basic.dto.DeformationSeriesDTO;
+import org.jeecg.modules.basic.dto.PointDiagnosticDTO;
 import org.jeecg.modules.basic.entity.BasicData;
 import org.jeecg.modules.basic.entity.BasicDefaultValue;
+import org.jeecg.modules.basic.mapper.BasicDataMapper;
 import org.jeecg.modules.basic.service.BaselineWavelengthService;
 import org.jeecg.modules.basic.service.IBasicDataService;
 import org.jeecg.modules.basic.service.IBasicDefaultValueService;
@@ -121,6 +123,9 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
     private BaselineWavelengthService baselineWavelengthService;
 
     @Autowired
+    private BasicDataMapper basicDataMapper;
+
+    @Autowired
     private ResourceLoader resourceLoader;
 
     @Autowired
@@ -228,10 +233,10 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
 
             // 大U右侧
             double[] zLR;
+            double[] strainLR;
             if (isRow25Broken) {
-                // 方案B: 左边缘前N点应变 + 右边缘实测应变拼接，整体反演
                 int padCount = 195 - rawLR.length;
-                double[] strainLR = new double[195];
+                strainLR = new double[195];
                 System.arraycopy(strainLL, 0, strainLR, 0, padCount);
                 double[] rawStrainLR = convertToStrain(rawLR);
                 rawStrainLR = despike(rawStrainLR);
@@ -239,7 +244,7 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
                 double[] defLR = invertEdge(strainLR, rowBody, CableLengthConfig.CableEdge.LARGE_U_RIGHT, cFactor);
                 zLR = applyDenoising(defLR);
             } else {
-                double[] strainLR = convertToStrain(adjLR);
+                strainLR = convertToStrain(adjLR);
                 strainLR = despike(strainLR);
                 double[] defLR = invertEdge(strainLR, rowBody, CableLengthConfig.CableEdge.LARGE_U_RIGHT, cFactor);
                 zLR = applyDenoising(defLR);
@@ -275,7 +280,8 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
             plog.info("[Invert-Detail] LL head5={} tail5={}", fmt5(zLL), fmt5r(zLL));
             plog.info("[Invert-Detail] LR head5={} tail5={}", fmt5(zLR), fmt5r(zLR));
 
-            SurfaceMeshDTO result = buildSurface(rowBody, zLL, zLR, zLB, zSL, zSR, zSB);
+            SurfaceMeshDTO result = buildSurface(rowBody, zLL, zLR, zLB, zSL, zSR, zSB, edges,
+                    strainLL, strainLR, strainLB, strainSL, strainSR, strainSB, cFactor);
             if (result != null) {
                 plog.info("[Result] grid={}x{} zRange=[{},{}] LU_L:[{},{}] LU_R:[{},{}]",
                         result.getGridWidth(), result.getGridHeight(),
@@ -401,6 +407,9 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
                     dto.setLon(lon);
                     dto.setLat(lat);
                     dto.setZ(diff);
+                    dto.setWavelength1(val1);
+                    dto.setWavelength2(val2);
+                    dto.setJsonIndex(i);
                     rawData.add(dto);
 
                     String cacheKey = chName + "_" + i;
@@ -802,8 +811,11 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
             if (channelNumbers.isEmpty()) return resultList;
 
             // 2. 查询两个时间点的波长数据
-            Map<String, List<Double>> waveMap1 = fetchWavelengthData(channelNumbers, time1);
-            Map<String, List<Double>> waveMap2 = fetchWavelengthData(channelNumbers, time2);
+            WavelengthData wd1 = fetchWavelengthDataWithTime(channelNumbers, time1);
+            WavelengthData wd2 = fetchWavelengthDataWithTime(channelNumbers, time2);
+            Map<String, List<Double>> waveMap1 = wd1.map;
+            Map<String, List<Double>> waveMap2 = wd2.map;
+            final String actualTime2 = wd2.actualTime;
 
             // 2.5 基准对比异常剔除 (反演前预处理)
             applyBaselineFilter(waveMap1);
@@ -848,6 +860,10 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
                     dto.setLon(lon);
                     dto.setLat(lat);
                     dto.setZ(diff);
+                    dto.setWavelength1(val1);
+                    dto.setWavelength2(val2);
+                    dto.setJsonIndex(i);
+                    dto.setTime2Actual(actualTime2);
 
                     resultList.add(dto);
                 }
@@ -867,8 +883,29 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
      * @return Map<通道号, 波长值列表>
      */
     private Map<String, List<Double>> fetchWavelengthData(List<String> channelNumbers, String time) {
-        List<BasicData> basicData = basicDataService.channelDataList(channelNumbers, time);
+        return fetchWavelengthDataWithTime(channelNumbers, time).map;
+    }
+
+    /** 波长数据结果（含实际使用的时间点） */
+    private static class WavelengthData {
         Map<String, List<Double>> map = new HashMap<>();
+        String actualTime;
+    }
+
+    // ==================== 12号通道故障修复 ====================
+    private static final int CH12_CHANNEL = 12;
+    private static final int CH12_VALID_POINT_COUNT = 180;
+    private static final java.time.LocalDateTime CH12_FAULT_TIME =
+            java.time.LocalDateTime.of(2026, 8, 24, 18, 32, 0);
+    /** 故障前备份数据缓存（固定不变） */
+    private volatile double[] ch12BackupCache;
+
+    private WavelengthData fetchWavelengthDataWithTime(List<String> channelNumbers, String time) {
+        WavelengthData result = new WavelengthData();
+        List<BasicData> basicData = basicDataService.channelDataList(channelNumbers, time);
+        // 判断是否需要 CH12 故障修复
+//        boolean ch12Fix = needCh12Fix(time);
+
         basicData.forEach(i -> {
             Integer channel = i.getChannel();
             String wavelength = i.getWavelength();
@@ -877,9 +914,90 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
             List<Double> doubleList = list1.stream()
                     .map(Double::parseDouble)
                     .collect(Collectors.toList());
-            map.put(String.valueOf(channel), doubleList);
+
+//            // 12号通道故障修复：前180点用当前数据，后面用备份数据
+//            if (ch12Fix && channel != null && channel == CH12_CHANNEL) {
+//                double[] backup = getCh12Backup();
+//                if (backup != null) {
+//                    for (int j = CH12_VALID_POINT_COUNT; j < doubleList.size(); j++) {
+//                        double v = (j < backup.length) ? backup[j] : backup[backup.length - 1];
+//                        doubleList.set(j, v);
+//                    }
+//                }
+//            }
+
+            result.map.put(String.valueOf(channel), doubleList);
+            if (result.actualTime == null) result.actualTime = i.getTime();
         });
-        return map;
+        return result;
+    }
+
+    /**
+     * 判断查询时间是否晚于 CH12 故障时间（类型转换为 LocalDateTime 比较）
+     */
+    private boolean needCh12Fix(String time) {
+        if (time == null || time.isEmpty()) return false;
+        try {
+            java.time.LocalDateTime queryTime = parseTime(time);
+            return queryTime != null && queryTime.isAfter(CH12_FAULT_TIME);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    /**
+     * 解析时间字符串为 LocalDateTime，支持多种格式
+     */
+    private java.time.LocalDateTime parseTime(String time) {
+        if (time == null) return null;
+        try {
+            String t = time.trim();
+            // 支持 yyyy-MM-dd HH:mm:ss 和 yyyy-MM-dd HH:mm
+            java.time.format.DateTimeFormatter fmt;
+            if (t.length() == 16) {
+                fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
+            } else {
+                fmt = java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+            }
+            return java.time.LocalDateTime.parse(t, fmt);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    /**
+     * 获取 CH12 故障前最近一条记录的波长数组（缓存）
+     */
+    private double[] getCh12Backup() {
+        if (ch12BackupCache != null) return ch12BackupCache;
+        synchronized (this) {
+            if (ch12BackupCache != null) return ch12BackupCache;
+            try {
+                BasicData record = basicDataMapper.selectOne(
+                        new LambdaQueryWrapper<BasicData>()
+                                .eq(BasicData::getChannel, CH12_CHANNEL)
+                                .lt(BasicData::getTime, CH12_FAULT_TIME.format(
+                                        java.time.format.DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")))
+                                .orderByDesc(BasicData::getTime)
+                                .last("LIMIT 1"));
+                if (record == null || record.getWavelength() == null) {
+                    ch12BackupCache = new double[0];
+                    return ch12BackupCache;
+                }
+                String[] parts = record.getWavelength().split("/");
+                double[] arr = new double[parts.length];
+                for (int j = 0; j < parts.length; j++) {
+                    try { arr[j] = Double.parseDouble(parts[j]); }
+                    catch (NumberFormatException e) { arr[j] = 0; }
+                }
+                ch12BackupCache = arr;
+                log.info("CH12 故障修复备份数据已加载: {}点, 时间={}", arr.length, record.getTime());
+            } catch (Exception e) {
+                log.error("加载 CH12 备份数据失败", e);
+                ch12BackupCache = new double[0];
+            }
+            return ch12BackupCache;
+        }
     }
 
     // ==================== 岸边过滤 ====================
@@ -1045,17 +1163,17 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
             double avgSlope = computeTailSlope(edgeData);
 
             // 从尾端向后(深水方向)外推填充补齐值
+            // 小U纵边使用平直补齐(slope=0)，避免左右外推方向相反
+            double slope = (edgeType == CableLengthConfig.CableEdge.SMALL_U_LEFT
+                         || edgeType == CableLengthConfig.CableEdge.SMALL_U_RIGHT) ? 0 : avgSlope;
             for (int i = actualLength; i < targetLength; i++) {
                 int stepsForward = i - actualLength + 1;
-                result[i] = edgeData[actualLength - 1] + avgSlope * stepsForward;
+                result[i] = edgeData[actualLength - 1] + slope * stepsForward;
             }
             return result;
         }
     }
 
-    /**
-     * 计算数组末尾 3 个点的相邻差值平均斜率（用于尾端外推）
-     */
     private double computeTailSlope(double[] data) {
         if (data == null || data.length < 3) return 0;
         int n = data.length;
@@ -1692,8 +1810,94 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
      * @param zSB     小U横底边反演Z值
      * @return 曲面网格DTO
      */
+    /**
+     * 构建逐点诊断数据列表（包含 invertEdge 各步中间值）
+     */
+    private List<PointDiagnosticDTO> buildDiagList(List<PointDTO> edgePoints, double[] zValues,
+                                                    String edgeName, String rowBody, boolean reversed,
+                                                    double[] rawStrain, double cFactor) {
+        List<PointDiagnosticDTO> list = new ArrayList<>();
+        if (edgePoints == null || zValues == null) return list;
+        int n = Math.min(edgePoints.size(), zValues.length);
+
+        // 就地计算 invertEdge 各步中间值
+        double[] strain = (rawStrain != null && rawStrain.length == n) ? rawStrain : new double[n];
+        double dcMean = 0;
+        for (double s : strain) dcMean += s;
+        dcMean /= n;
+        double[] dc = new double[n], curv = new double[n], theta = new double[n];
+        double[] rawDef = new double[n], trend = new double[n], afterHP = new double[n];
+        for (int i = 0; i < n; i++) { dc[i] = strain[i] - dcMean; curv[i] = dc[i] * cFactor; }
+        theta[0] = 0;
+        for (int i = 1; i < n; i++) theta[i] = theta[i-1] + (curv[i] + curv[i-1]) / 2.0;
+        rawDef[0] = 0;
+        for (int i = 1; i < n; i++) rawDef[i] = rawDef[i-1] + (theta[i] + theta[i-1]) / 2.0;
+        int hw = 6;
+        for (int i = 0; i < n; i++) {
+            int s = Math.max(0, i - hw), e = Math.min(n - 1, i + hw);
+            double sum = 0;
+            for (int j = s; j <= e; j++) sum += rawDef[j];
+            trend[i] = sum / (e - s + 1);
+            afterHP[i] = rawDef[i] - trend[i];
+        }
+
+        for (int i = 0; i < n; i++) {
+            PointDTO p = edgePoints.get(i);
+            PointDiagnosticDTO d = new PointDiagnosticDTO();
+            d.setRowBody(rowBody);
+            d.setChannel(p.getChannel());
+            d.setJsonIndex(p.getJsonIndex());
+            d.setOriginalX(p.getOriginalX());
+            d.setOriginalY(p.getOriginalY());
+            d.setTime1Wavelength(p.getWavelength1());
+            d.setTime2Wavelength(p.getWavelength2());
+            d.setDiffRaw((p.getWavelength2() - p.getWavelength1()) * 1000.0 / 1.2);
+            d.setTime2Actual(p.getTime2Actual());
+            d.setEdgeName(edgeName);
+            d.setEdgePointIndex(i);
+            d.setDirectionReversed(reversed);
+            d.setStrainValue(Math.round(strain[i] * 100.0) / 100.0);
+            d.setDcMean(Math.round(dcMean * 100.0) / 100.0);
+            d.setAfterDcRemove(Math.round(dc[i] * 100.0) / 100.0);
+            d.setCurvature(Math.round(curv[i] * 10000.0) / 10000.0);
+            d.setSlope(Math.round(theta[i] * 100.0) / 100.0);
+            d.setRawDeformation(Math.round(rawDef[i] * 100.0) / 100.0);
+            d.setTrendValue(Math.round(trend[i] * 100.0) / 100.0);
+            d.setAfterHighPass(Math.round(afterHP[i] * 100.0) / 100.0);
+            d.setFinalDeformationMm(Math.round(zValues[i] * 100.0) / 100.0);
+            d.setFinalDeformationM(Math.round(zValues[i] / 10.0) / 100.0);
+            list.add(d);
+        }
+        return list;
+    }
+
+    private void attachDiagData(SurfaceMeshDTO dto, EdgeSplitter.EdgeResult edges,
+                                 double[] zLL, double[] zLR, double[] zLB,
+                                 double[] zSL, double[] zSR, double[] zSB,
+                                 double[] stLL, double[] stLR, double[] stLB,
+                                 double[] stSL, double[] stSR, double[] stSB, double cFactor) {
+        boolean llRev = !edges.largeULeft.isEmpty() && edges.largeULeft.size() >= 2
+                && edges.largeULeft.get(0).getOriginalX() > edges.largeULeft.get(edges.largeULeft.size() - 1).getOriginalX();
+        boolean lrRev = !edges.largeURight.isEmpty() && edges.largeURight.size() >= 2
+                && edges.largeURight.get(0).getOriginalX() > edges.largeURight.get(edges.largeURight.size() - 1).getOriginalX();
+        boolean slRev = !edges.smallULeft.isEmpty() && edges.smallULeft.size() >= 2
+                && edges.smallULeft.get(0).getOriginalX() > edges.smallULeft.get(edges.smallULeft.size() - 1).getOriginalX();
+        boolean srRev = !edges.smallURight.isEmpty() && edges.smallURight.size() >= 2
+                && edges.smallURight.get(0).getOriginalX() > edges.smallURight.get(edges.smallURight.size() - 1).getOriginalX();
+
+        String rb = dto.getRowBody();
+        dto.setLargeULeftData(buildDiagList(edges.largeULeft, zLL, "大U左侧", rb, llRev, stLL, cFactor));
+        dto.setLargeURightData(buildDiagList(edges.largeURight, zLR, "大U右侧", rb, lrRev, stLR, cFactor));
+        dto.setLargeUBottomData(buildDiagList(edges.largeUBottom, zLB, "大U横边", rb, false, stLB, cFactor));
+        dto.setSmallULeftData(buildDiagList(edges.smallULeft, zSL, "小U左侧", rb, slRev, stSL, cFactor));
+        dto.setSmallURightData(buildDiagList(edges.smallURight, zSR, "小U右侧", rb, srRev, stSR, cFactor));
+        dto.setSmallUBottomData(buildDiagList(edges.smallUBottom, zSB, "小U横边", rb, false, stSB, cFactor));
+    }
+
     SurfaceMeshDTO buildSurface(String rowBody, double[] zLL, double[] zLR, double[] zLB,
-                                double[] zSL, double[] zSR, double[] zSB) {
+                                double[] zSL, double[] zSR, double[] zSB, EdgeSplitter.EdgeResult edges,
+                                double[] stLL, double[] stLR, double[] stLB,
+                                double[] stSL, double[] stSR, double[] stSB, double cFactor) {
 
         // Step 1: Null/empty protection - 用零数组替换null
         int largeTarget = DeformationConstants.getLargeULength(rowBody);
@@ -1874,6 +2078,10 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
             dto.setGhostCableIndices(new ArrayList<>());
         }
 
+        // Step 10.3: 附加逐点诊断数据
+        attachDiagData(dto, edges, zLL, zLR, zLB, zSL, zSR, zSB,
+                stLL, stLR, stLB, stSL, stSR, stSB, cFactor);
+
         // Step 10.5: tanh 动态平滑压缩 (±200mm安全区, ±300mm极限)
         if (compressEnabled) {
             applyTanhCompress(dto);
@@ -1898,7 +2106,7 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
             List<Double> wl = entry.getValue();
             if (wl == null || wl.isEmpty()) continue;
             double[] arr = wl.stream().mapToDouble(Double::doubleValue).toArray();
-            arr = baselineWavelengthService.filter(channel, arr);
+//            arr = baselineWavelengthService.filter(channel, arr);
             List<Double> filtered = new ArrayList<>(arr.length);
             for (double v : arr) filtered.add(v);
             entry.setValue(filtered);
@@ -1909,8 +2117,8 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
      * tanh 动态平滑压缩: |z|≤200mm 原样, |z|>200mm 渐进逼近300mm
      */
     private void applyTanhCompress(SurfaceMeshDTO dto) {
-//        double compressZone = compressLimitMax - compressSafeZone;
-        double compressZone = 1500;
+        double compressZone = compressLimitMax - compressSafeZone;
+//        double compressZone = 1500;
         // zGrid
         double[][] grid = dto.getZGrid();
         if (grid != null) {
@@ -1932,7 +2140,7 @@ public class SegmentedSurfaceServiceImpl implements ISegmentedSurfaceService {
         if (abs <= compressSafeZone) return valMm;
         double sign = Math.signum(valMm);
         double excess = abs - compressSafeZone;
-        return sign * (compressSafeZone + compressZone * Math.tanh(excess / compressZone));
+        return sign * (compressSafeZone + compressZone * Math.tanh(excess / 1500));
     }
 
     private void compressTrack(List<double[]> track, double compressZone) {

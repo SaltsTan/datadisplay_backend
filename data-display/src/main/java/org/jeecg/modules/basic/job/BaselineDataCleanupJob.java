@@ -8,6 +8,8 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.scheduling.annotation.EnableScheduling;
+import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
 import javax.annotation.Resource;
@@ -22,6 +24,7 @@ import java.util.stream.Collectors;
  * 逐条向后比对修正，滚动更新基准。
  */
 @Component
+@EnableScheduling
 public class BaselineDataCleanupJob {
 
     private static final Logger log = LoggerFactory.getLogger(BaselineDataCleanupJob.class);
@@ -45,6 +48,7 @@ public class BaselineDataCleanupJob {
      */
     private static final int BATCH_SIZE = 1000;
 
+    @Scheduled(cron = "0 0 * * * *")
     public void execute() {
         log.info("=== 开始历史数据滚动基准清洗 ===");
         log.info("基准时段: {} ~ {}, 阈值: {}nm, 每批: {}条", BASE_START, BASE_END, threshold, BATCH_SIZE);
